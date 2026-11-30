@@ -19,6 +19,7 @@ const delay = (i, base) => `animation-delay:${(base + i * 0.06).toFixed(2)}s`;
 const ICON_CHECK = '<svg width="28" height="20" viewBox="0 0 28 20" fill="none" aria-hidden="true"><path d="M2.5 10.5l7.5 7 15.5-15.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const ICON_USERS = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
 const ICON_GIFT = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>';
+const ICON_TRASH = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>';
 const ICON_ARROW = '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>';
 
 const STARS = [
@@ -56,11 +57,12 @@ function go(screen, extra) {
 }
 
 let toastTimer;
-function flash(text) {
+function flash(text, action) {
   clearTimeout(toastTimer);
   state.toast = text;
+  state.toastAction = action || null;
   drawToast();
-  toastTimer = setTimeout(() => { state.toast = null; drawToast(); }, 2400);
+  toastTimer = setTimeout(() => { state.toast = null; state.toastAction = null; drawToast(); }, action ? 5000 : 2400);
 }
 function drawToast() {
   const old = app.querySelector('.toast');
@@ -69,7 +71,21 @@ function drawToast() {
   const t = document.createElement('div');
   t.className = 'toast' + (app.querySelector('.tabs') ? '' : ' top');
   t.setAttribute('role', 'status');
-  t.textContent = state.toast;
+  const span = document.createElement('span');
+  span.textContent = state.toast;
+  t.appendChild(span);
+  if (state.toastAction) {
+    const b = document.createElement('button');
+    b.className = 'toast-btn';
+    b.textContent = state.toastAction.label;
+    b.addEventListener('click', () => {
+      const fn = state.toastAction.run;
+      clearTimeout(toastTimer);
+      state.toast = null; state.toastAction = null; drawToast();
+      fn();
+    });
+    t.appendChild(b);
+  }
   app.appendChild(t);
 }
 
@@ -124,6 +140,42 @@ async function buy(resId) {
   if (r) r.bought = true;
   render();
   flash('¡Listo! Marcado como comprado');
+}
+
+async function unbuy(resId) {
+  if (state.busy) return;
+  state.busy = true;
+  const { error } = await db.from('reservations').update({ bought: false }).eq('id', resId);
+  state.busy = false;
+  if (error) return flash('No se pudo guardar. Intenta otra vez');
+  const r = state.res.find((x) => x.id === resId);
+  if (r) r.bought = false;
+  state.openRes = null;
+  render();
+  flash('Marcado como por comprar');
+}
+async function removeRes(resId) {
+  if (state.busy) return;
+  const r = state.res.find((x) => x.id === resId);
+  if (!r) return;
+  state.busy = true;
+  const { error } = await db.from('reservations').delete().eq('id', resId);
+  state.busy = false;
+  if (error) return flash('No se pudo borrar. Intenta otra vez');
+  state.res = state.res.filter((x) => x.id !== resId);
+  state.openRes = null; state.swiped = null;
+  render();
+  flash('Reserva borrada', { label: 'Deshacer', run: () => restore(r) });
+}
+async function restore(r) {
+  const { data, error } = await db.from('reservations').insert({ gift_id: r.gift_id, buyer_id: r.buyer_id, bought: r.bought }).select().single();
+  if (error) {
+    flash(/reservado/i.test(error.message) ? 'Alguien lo reservó mientras tanto' : 'No se pudo deshacer');
+    return refreshRes();
+  }
+  state.res.push(data);
+  render();
+  flash('Reserva recuperada');
 }
 
 // ---------- Vistas de regalos
@@ -244,16 +296,28 @@ function resHtml() {
   const items = mine.map((r, i) => {
     const g = giftById(r.gift_id);
     const p = byId(g.person_id);
-    return `<div class="rise card col" style="${delay(i, .1)}">
-      <div style="display:flex;align-items:center;gap:12px">
+    const head = `<div style="display:flex;align-items:center;gap:12px">
         <span class="av" style="width:44px;height:44px"><img src="${charSrc(p.character)}" alt="" style="width:32px;height:32px"></span>
         <div class="card-text"><span class="t-lg">${esc(g.title)}</span><span class="t-sm muted">Para ${esc(p.name)}</span></div>
         ${r.bought ? '<span class="tag pop"><span class="d"></span>Comprado</span>' : ''}
-      </div>
-      ${r.bought ? '' : `<div class="row">
+      </div>`;
+    if (!r.bought) {
+      return `<div class="rise card col" style="${delay(i, .1)}">${head}
+      <div class="row">
         <button class="tap btn-sm primary" data-act="buy" data-id="${r.id}">Ya lo compré</button>
         <button class="tap btn-sm secondary" data-act="release" data-id="${r.id}">Soltar</button>
-      </div>`}
+      </div></div>`;
+    }
+    const open = state.openRes === r.id;
+    const swiped = state.swiped === r.id;
+    return `<div class="rise swipe${swiped ? ' open' : ''}" data-id="${r.id}" style="${delay(i, .1)}">
+      <button class="swipe-del" data-act="remove" data-id="${r.id}" aria-label="Borrar reserva" tabindex="${swiped ? 0 : -1}">${ICON_TRASH}</button>
+      <div class="card col swipe-card" data-act="toggle" data-id="${r.id}" role="button" tabindex="0" aria-expanded="${open}">${head}
+        ${open ? `<div class="row pop-now">
+          <button class="tap btn-sm secondary" data-act="unbuy" data-id="${r.id}">Desmarcar</button>
+          <button class="tap btn-sm primary" data-act="remove" data-id="${r.id}">Borrar</button>
+        </div>` : ''}
+      </div>
     </div>`;
   }).join('');
   return `${starsHtml(STARS)}
@@ -363,6 +427,10 @@ window.addEventListener('pointerup', () => {
 // ---------- Acciones
 app.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
+  if (state.swiped && (!el || (el.dataset.act !== 'remove'))) {
+    if (!el || el.dataset.act === 'toggle') { state.swiped = null; render(); return; }
+    state.swiped = null;
+  }
   if (!el || el.disabled) return;
   const act = el.dataset.act;
   const id = el.dataset.id;
@@ -392,6 +460,14 @@ app.addEventListener('click', (e) => {
     const i = Math.max(0, state.people.findIndex((p) => p.id === state.me));
     go('enter', { me: null, pick: null, idx: i });
   }
+  else if (act === 'toggle') {
+    if (swipeJustMoved) return;
+    if (state.swiped) { state.swiped = null; return render(); }
+    state.openRes = state.openRes === id ? null : id;
+    render();
+  }
+  else if (act === 'unbuy') unbuy(id);
+  else if (act === 'remove') removeRes(id);
   else if (act === 'friends') go('friends');
   else if (act === 'reservas') go('reservas');
   else if (act === 'open') go('letter', { friend: id });
@@ -399,6 +475,50 @@ app.addEventListener('click', (e) => {
   else if (act === 'release') release(id);
   else if (act === 'buy') buy(id);
   else if (act === 'retry') start();
+});
+
+// ---------- Deslizar tarjetas compradas para borrar
+const SWIPE_OPEN = -88;
+let sw = null;
+let swipeJustMoved = false;
+app.addEventListener('pointerdown', (e) => {
+  const card = e.target.closest('.swipe-card');
+  if (!card) return;
+  const wrap = card.parentElement;
+  sw = { card, wrap, id: wrap.dataset.id, x: e.clientX, y: e.clientY, base: wrap.classList.contains('open') ? SWIPE_OPEN : 0, dx: 0, active: false, dead: false };
+});
+window.addEventListener('pointermove', (e) => {
+  if (!sw || sw.dead) return;
+  const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+  if (!sw.active) {
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw.dead = true; return; }
+    if (Math.abs(dx) < 8) return;
+    sw.active = true;
+    sw.card.style.transition = 'none';
+  }
+  sw.dx = dx;
+  const x = Math.max(SWIPE_OPEN - 24, Math.min(0, sw.base + dx));
+  sw.card.style.transform = `translateX(${x}px)`;
+});
+function endSwipe() {
+  if (!sw) return;
+  const { card, active, base, dx, id } = sw;
+  sw = null;
+  if (!active) return;
+  swipeJustMoved = true;
+  setTimeout(() => { swipeJustMoved = false; }, 60);
+  card.style.transition = '';
+  card.style.transform = '';
+  const open = base + dx < SWIPE_OPEN / 2;
+  state.swiped = open ? id : null;
+  state.openRes = null;
+  render();
+}
+window.addEventListener('pointerup', endSwipe);
+window.addEventListener('pointercancel', endSwipe);
+app.addEventListener('keydown', (e) => {
+  const card = e.target.closest && e.target.closest('.swipe-card');
+  if (card && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); card.click(); }
 });
 
 document.addEventListener('visibilitychange', () => {

@@ -1,5 +1,5 @@
 // Guarda la interfaz para que abra rápido. Los datos siempre vienen de Supabase.
-const CACHE = 'carta-v2';
+const CACHE = 'carta-v3';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'config.js', 'manifest.webmanifest', 'assets/star.svg',
   'assets/cover/bg.svg', 'assets/cover/carta.svg', 'assets/cover/al.svg', 'assets/cover/nino.svg', 'assets/cover/dios.svg',
