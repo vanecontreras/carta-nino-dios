@@ -230,7 +230,7 @@ function enterHtml() {
     <div class="wtrack fadein" role="radiogroup" aria-label="Tu nombre" style="animation-delay:.15s">${slides}</div>
     <div class="dots fadein" style="animation-delay:.35s">${dots}</div>
     <div style="flex:1"></div>
-    <button class="tap rise btn btn-primary" data-act="enter" ${state.pick ? '' : 'disabled'} style="animation-delay:.4s">Entrar</button>
+    <div class="rise" style="animation-delay:.4s"><button class="tap btn btn-primary" data-act="enter" ${state.pick ? '' : 'disabled'}>Entrar</button></div>
     <p class="note fadein" style="animation-delay:.5s">La app recuerda tu nombre en este celular.</p>
   </div>`;
 }
