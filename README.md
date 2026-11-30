@@ -19,4 +19,6 @@ Nunca pongas ahí la secret key ni la contraseña de la base de datos.
 
 ## Si alguien eligió mal su nombre
 
-Que abra la app con `?salir` al final del link (por ejemplo `.../carta-nino-dios/?salir`) y vuelva a elegir.
+En Amigos hay un enlace "Cambiar de nombre". También sirve
+
+abrir la app con `?salir` al final del link (por ejemplo `.../carta-nino-dios/?salir`) y vuelva a elegir.

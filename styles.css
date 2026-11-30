@@ -35,7 +35,7 @@ button { font-family: inherit; }
   background: var(--bg-default);
 }
 .screen { position: relative; z-index: 1; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 16px; padding: calc(48px + env(safe-area-inset-top)) 24px 32px; }
-.screen.scroll { overflow-y: auto; }
+.screen.scroll { overflow-y: auto; padding-bottom: 56px; }
 .screen.letter { padding-top: calc(32px + env(safe-area-inset-top)); }
 .head { display: flex; flex-direction: column; gap: 8px; }
 h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 800; }
@@ -136,6 +136,7 @@ h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 800; }
 .empty { display: flex; flex-direction: column; gap: 16px; padding: 24px 16px; border-radius: var(--radius-xl); border: 1px dashed var(--border-on-bg); text-align: center; }
 .back { align-self: flex-start; padding: 8px 0; border: 0; background: none; color: var(--text-secondary); font-size: 16px; line-height: 24px; font-weight: 500; }
 .row { display: flex; gap: 8px; }
+.switch { align-self: flex-start; padding: 4px 0; border: 0; background: none; color: var(--text-secondary); font-size: 14px; line-height: 20px; text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---------- Tab bar */
 .tabs { position: relative; z-index: 2; display: flex; padding-top: 4px; padding-bottom: env(safe-area-inset-bottom); background: var(--surface-default); border-top: 1px solid var(--border-on-bg); }

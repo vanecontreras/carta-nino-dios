@@ -198,7 +198,8 @@ function friendsHtml() {
   }).join('');
   return `${starsHtml(STARS)}
   <div class="screen scroll">
-    <div class="head rise"><h1>Hola, ${esc(me ? me.name : '')}</h1><p class="sub">¿A quién le vas a regalar?</p></div>
+    <div class="head rise"><h1>Hola, ${esc(me ? me.name : '')}</h1><p class="sub">¿A quién le vas a regalar?</p>
+      <button class="tap switch" data-act="switch">¿No eres ${esc(me ? me.name : '')}? Cambiar de nombre</button></div>
     <div class="list">${rows}</div>
   </div>`;
 }
@@ -385,6 +386,11 @@ app.addEventListener('click', (e) => {
     if (!state.pick) return;
     try { localStorage.setItem(STORE_KEY, state.pick); } catch (err) { /* sin almacenamiento: solo dura la sesión */ }
     go('friends', { me: state.pick });
+  }
+  else if (act === 'switch') {
+    try { localStorage.removeItem(STORE_KEY); } catch (err) { /* nada */ }
+    const i = Math.max(0, state.people.findIndex((p) => p.id === state.me));
+    go('enter', { me: null, pick: null, idx: i });
   }
   else if (act === 'friends') go('friends');
   else if (act === 'reservas') go('reservas');
